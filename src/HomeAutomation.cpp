@@ -58,9 +58,8 @@ void run() {
   Server.start();
 
   // Create BME280 sensor
-  const char *DevicePath = "/dev/i2c-1";
-  const int Addr = 0x76;
-  auto Sensor = Bme280::create(DevicePath, Addr);
+  auto Bme280Config = Bme280Configuration::fromTable(Table);
+  auto Sensor = Bme280::create(Bme280Config);
 
   std::thread SensorThread([&]() {
     if (!Sensor)

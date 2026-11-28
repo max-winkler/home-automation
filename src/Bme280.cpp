@@ -16,10 +16,56 @@
 #include "I2cDevice.h"
 #include "Utils.h"
 
+namespace {
+inline std::optional<int> parseAddress(std::string_view S) {
+  int Base = 10;
+  if (S.substr(0, 2) == "0x" || S.substr(0, 2) == "0X") {
+    S.remove_prefix(2);
+    Base = 16;
+  }
+
+  return ::toInt(S, Base);
+}
+} // anonymous namespace
+
+Bme280Configuration
+Bme280Configuration::fromTable(const ConfigurationTable &Table) {
+  Bme280Configuration Config;
+  auto Group = Table.getConfigurationGroup("Bme280");
+  if (!Group)
+    return Config;
+
+  for (const auto &[Key, Value] : (*Group)) {
+    if (Key == "name") {
+      Config.DevicePath = Value;
+    } else if (Key == "path") {
+      Config.DevicePath = Value;
+    } else if (Key == "address") {
+      auto Parsed = parseAddress(Value);
+      if (Parsed)
+        Config.Address = *Parsed;
+      else
+        Logger::Error("Unable to parse BME280 device address \"" + Value +
+                      "\"");
+    } else {
+      Logger::Warning("Found invalid configuration key for BME280 device: " +
+                      Key);
+    }
+  }
+
+  return Config;
+}
+
 std::optional<Bme280> Bme280::create(const std::string &Bus, int Address) {
-  if (auto I2c = I2cDevice::open(Bus, Address)) {
+  return Bme280::create(Bme280Configuration("unknown", Bus, Address));
+}
+
+std::optional<Bme280> Bme280::create(const Bme280Configuration &Config) {
+  if (auto I2c = I2cDevice::open(Config.getDevicePath(), Config.getAddress())) {
     Bme280 Sensor(std::move(*I2c));
-    Sensor.readCalibrationData();
+    Sensor.Name = Config.getName();
+    if (!Sensor.readCalibrationData())
+      return std::nullopt;
     return Sensor;
   }
 
@@ -81,16 +127,27 @@ void Bme280::info() const {
   Logger::Info("Chip: " + std::to_string(static_cast<int>(Data)));
 };
 
-void Bme280::readCalibrationData() {
+bool Bme280::readCalibrationData() {
   // Get Temperature and Pressure calibration data
   // Register: 0x88
   // Length: 26
   std::array<std::uint8_t, 26> CalibPT;
-  Device.read(0x88, CalibPT);
+  if (!Device.read(0x88, CalibPT)) {
+    Logger::Error("Unable to read calibration data for pressure and "
+                  "temperature of BME280 device \"" +
+                  Name + "\"");
+
+    return false;
+  }
 
   // Get Humidity calibration data
   std::array<std::uint8_t, 7> CalibH;
-  Device.read(0xE1, CalibH);
+  if (!Device.read(0xE1, CalibH)) {
+    Logger::Error(
+        "Unable to read calibration data for humidity of BME280 device \"" +
+        Name + "\"");
+    return false;
+  }
 
   // Set calibration data
   auto ConcatBytes = [&](const auto &msb, const auto &lsb) {
@@ -116,6 +173,8 @@ void Bme280::readCalibrationData() {
       ((int16_t)(int8_t)CalibH[3] * 16) | (int16_t)(CalibH[4] & 0x0F);
   CalibData.H5 = ((int16_t)(int8_t)CalibH[5] * 16) | (int16_t)(CalibH[4] >> 4);
   CalibData.H6 = (int8_t)CalibH[6];
+
+  return true;
 }
 
 std::int32_t Bme280::compensateTemperature(std::int32_t TUncomp) {

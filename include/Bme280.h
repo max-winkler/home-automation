@@ -4,6 +4,7 @@
 #include <ctime>
 #include <fcntl.h>
 #include <linux/i2c-dev.h>
+#include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -11,7 +12,28 @@
 #include <iomanip>
 #include <optional>
 
+#include "Configuration.h"
 #include "I2cDevice.h"
+
+/// Structure storing the configuration of a BME280 device. Can be initialized
+/// from a map obtained from a parsed configuration group
+class Bme280Configuration {
+public:
+  Bme280Configuration() = default;
+  Bme280Configuration(std::string Name, std::string Path, int Address)
+      : Name(std::move(Name)), DevicePath(std::move(Path)), Address(Address) {}
+
+  static Bme280Configuration fromTable(const ConfigurationTable &Table);
+
+  const std::string &getName() const { return Name; }
+  const std::string &getDevicePath() const { return DevicePath; }
+  int getAddress() const { return Address; }
+
+private:
+  std::string Name = "BME280";
+  std::string DevicePath = "/dev/i2c-1";
+  int Address = 0x76;
+};
 
 /// Structure that stores temperature, pressure and humidity measured by a
 /// BME280 sensor
@@ -41,6 +63,7 @@ class Bme280 {
 public:
   /// Connext to a BME280 sensor at a bus (/dev/i2c-1) and address (0x76)
   static std::optional<Bme280> create(const std::string &Bus, int Address);
+  static std::optional<Bme280> create(const Bme280Configuration &);
 
   /// Read the current sensor values and return them in a structure
   Bme280SensorData readSensorData();
@@ -54,7 +77,7 @@ private:
   /// Read the calibration data of the device. These information are needed in
   /// the compensation formula to compute the correct physical values of the
   /// measured values.
-  void readCalibrationData();
+  bool readCalibrationData();
 
   /// Compensate temperature data according to the BME280 data sheet. To get
   /// temperature in degrees Celsius divide the result by 100.
@@ -88,6 +111,7 @@ private:
 
   Bme280SensorData LastMeasurement;
   I2cDevice Device;
+  std::string Name;
 };
 
 #endif
