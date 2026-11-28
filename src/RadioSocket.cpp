@@ -1,7 +1,8 @@
 #include "RadioSocket.h"
 
 #include "GpioController.h"
-#include "Utils.h"
+#include "Logger.h"
+
 #include <string>
 
 namespace {

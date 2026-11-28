@@ -23,6 +23,7 @@ target_sources(HomeAutomation
   src/HomeAutomation.cpp
   src/HttpServer.cpp
   src/I2cDevice.cpp
+  src/Logger.cpp
   src/RadioSocket.cpp
 
   PUBLIC

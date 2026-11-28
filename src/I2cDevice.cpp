@@ -7,7 +7,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include "Utils.h"
+#include "Logger.h"
 
 std::optional<I2cDevice> I2cDevice::open(const std::string &Bus, int Address) {
   I2cDevice Device;
