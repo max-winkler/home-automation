@@ -1,0 +1,15 @@
+# Build-Ausgaben
+/build/
+/HomeAutomation
+*.o
+
+# Von CMake / clangd erzeugt
+/compile_commands.json
+/.cache/
+
+# Logs
+*.log
+
+# Local configurations
+.clangd
+/third_party/

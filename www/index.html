@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ventilator</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 1rem; max-width: 30rem; margin-inline: auto;
+             font-family: sans-serif; }
+      button { display: block; width: 100%; font-size: 2rem; padding: 1.5rem;
+               margin: 1rem 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Ventilator</h1>
+    <button onclick="set('on')">An</button>
+    <button onclick="set('off')">Aus</button>
+    <p id="s"></p>
+    <p>Temperatur: <span id="temp">–</span></p>
+    <p>Luftfeuchte: <span id="hum">–</span></p>
+    <p>Luftdruck: <span id="press">–</span></p>
+    <p style="font-size: 8pt; text-align: right">Aktualisiert: <span id="last">nie</span></p>    
+    <script>
+      async function set(state) {
+	  const r = await fetch('/api/socket/fan', {method: 'POST', body: state});
+	  document.getElementById('s').textContent = r.ok ? 'OK' : 'Fehler ' + r.status;
+      }
+
+      async function update() {
+	  try {
+	      const r = await fetch('/api/sensors/bme280', {method: 'POST'});
+	      if (!r.ok) throw new Error('HTTP ' + r.status);
+	      const d = await r.json();
+	      document.getElementById('temp').textContent  = d.temperature.toFixed(1) + ' °C';
+	      document.getElementById('hum').textContent   = d.humidity.toFixed(1) + ' %';
+	      document.getElementById('press').textContent = d.pressure.toFixed(1) + ' hPa';
+	      document.getElementById('last').textContent  = d.time;
+	      console.log(d);
+	  } catch (e) {
+	      console.error(e);   // Anzeige bleibt beim letzten Wert stehen
+	  }
+      }
+      update();
+      setInterval(update, 10000);
+    </script>
+</body></html>
