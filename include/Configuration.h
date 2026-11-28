@@ -1,7 +1,6 @@
 #ifndef _CONFIGURATION_H_
 #define _CONFIGURATION_H_
 
-#include "Utils.h"
 #include <map>
 #include <optional>
 #include <string>
@@ -29,36 +28,6 @@ private:
   ConfigurationTable() : Data() {}
 
   ConfigMap Data;
-};
-
-class GeneralConfiguration {
-public:
-  GeneralConfiguration() : Level(LogLevel::Info), LogFile("") {}
-
-  LogLevel getLogLevel() const { return Level; }
-  std::string getLogFileName() const { return LogFile; }
-
-  static GeneralConfiguration fromTable(const ConfigurationTable &Table);
-
-private:
-  LogLevel Level;
-  std::string LogFile;
-};
-
-class HttpServerConfiguration {
-public:
-  HttpServerConfiguration() : Port(8080) {}
-  int getPort() const { return Port; }
-
-  static HttpServerConfiguration fromTable(const ConfigurationTable &Table);
-
-private:
-  int Port;
-};
-
-class Configuration {
-private:
-  GeneralConfiguration General;
 };
 
 #endif

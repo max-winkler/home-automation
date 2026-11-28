@@ -1,9 +1,21 @@
 #ifndef HTTP_SERVER_H
 #define HTTP_SERVER_H
 
+#include "Configuration.h"
 #include <functional>
 #include <memory>
 #include <string>
+
+class HttpServerConfiguration {
+public:
+  HttpServerConfiguration() : Port(8080) {}
+  int getPort() const { return Port; }
+
+  static HttpServerConfiguration fromTable(const ConfigurationTable &Table);
+
+private:
+  int Port;
+};
 
 struct HttpResponse {
   HttpResponse(int Status, const std::string &Body)

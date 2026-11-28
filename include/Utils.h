@@ -1,6 +1,7 @@
 #ifndef _UTILS_H_
 #define _UTILS_H_
 
+#include "Configuration.h"
 #include <array>
 #include <charconv>
 #include <ctime>
@@ -90,6 +91,45 @@ private:
     }
     return "[?]";
   }
+};
+
+class GeneralConfiguration {
+public:
+  GeneralConfiguration() : Level(LogLevel::Info), LogFile("") {}
+
+  LogLevel getLogLevel() const { return Level; }
+  std::string getLogFileName() const { return LogFile; }
+
+  static GeneralConfiguration fromTable(const ConfigurationTable &Table) {
+    GeneralConfiguration Config;
+
+    auto ConfigMapOpt = Table.getConfigurationGroup("General");
+
+    // No configuration specified, so use the default values
+    if (ConfigMapOpt == std::nullopt)
+      return Config;
+
+    const ConfigurationTable::ConfigGroupMap &ConfigMap = *ConfigMapOpt;
+    for (const auto &[Key, Value] : ConfigMap) {
+      if (Key == "log_level") {
+        if (auto Level = detail::parseLogLevel(Value))
+          Config.Level = *Level;
+        else
+          Logger::Log(LogLevel::Warning, "Invalid log level \"" + Value +
+                                             "\" in configuration file.");
+      } else if (Key == "log_file") {
+        Config.LogFile = Value;
+      } else {
+        Logger::Log(LogLevel::Warning,
+                    "Unknown configuration key \"" + Key + "\".");
+      }
+    }
+    return Config;
+  }
+
+private:
+  LogLevel Level;
+  std::string LogFile;
 };
 
 inline std::optional<int> toInt(const std::string_view &S, int Base = 10) {

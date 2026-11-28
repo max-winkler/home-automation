@@ -6,6 +6,31 @@
 
 #include "Utils.h"
 
+HttpServerConfiguration
+HttpServerConfiguration::fromTable(const ConfigurationTable &Table) {
+  HttpServerConfiguration Config;
+
+  auto ConfigMapOpt = Table.getConfigurationGroup("HttpServer");
+
+  // No configuration specified, so use the default values
+  if (ConfigMapOpt == std::nullopt)
+    return Config;
+
+  const ConfigurationTable::ConfigGroupMap &ConfigMap = *ConfigMapOpt;
+  for (const auto &[Key, Value] : ConfigMap) {
+    if (Key == "port") {
+      if (auto Result = toInt(Value))
+        Config.Port = *Result;
+      else
+        Logger::Log(LogLevel::Warning,
+                    "Invalid port \"" + Value +
+                        "\" specified in configuration file.");
+    }
+  }
+
+  return Config;
+}
+
 struct HttpServer::Impl {
   httplib::Server ServerInstance;
   std::thread Worker;
