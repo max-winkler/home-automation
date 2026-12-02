@@ -1,6 +1,7 @@
 #include "HttpServer.h"
 
 #include <httplib.h>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <thread>
 
@@ -31,6 +32,30 @@ HttpServerConfiguration::fromTable(const ConfigurationTable &Table) {
   return Config;
 }
 
+namespace {
+HttpRequest toRequest(const httplib::Request &Req) {
+  std::map<std::string, std::string> Headers, Parameters;
+
+  for (const auto &[Key, Value] : Req.headers)
+    Headers.try_emplace(toLower(Key), Value);
+
+  for (const auto &[Key, Value] : Req.params) {
+    auto It = Parameters.find(Key);
+    if (It == Parameters.end())
+      Parameters.emplace(Key, Value);
+    else
+      It->second += ", " + Value;
+  }
+  return {Req.method, Req.path, Headers, Parameters, Req.body};
+}
+
+bool hasJsonContentTypeHeader(const HttpRequest &Request) {
+  auto It = Request.Headers.find("content-type");
+  return It != Request.Headers.end() &&
+         It->second.substr(0, 16) == "application/json";
+}
+} // namespace
+
 struct HttpServer::Impl {
   httplib::Server ServerInstance;
   std::thread Worker;
@@ -44,9 +69,8 @@ HttpServer::~HttpServer() = default;
 void HttpServer::start() {
 
   if (!Internal->ServerInstance.bind_to_port("0.0.0.0", Port)) {
-    Logger::Log(LogLevel::Error, "Unable to bind HTTP server to port \"" +
-                                     std::to_string(Port) +
-                                     "\". Port probably in use already.");
+    Logger::Error("Unable to bind HTTP server to port \"" +
+                  std::to_string(Port) + "\". Port probably in use already.");
     exit(-1);
   }
 
@@ -67,21 +91,51 @@ void HttpServer::stop() {
   Logger::Debug("Shut down HTTP server.");
 }
 
-void HttpServer::onPost(
-    const std::string &entry,
-    std::function<HttpResponse(const std::string &body)> Callback) {
+void HttpServer::onGet(const std::string &Entry, RequestHandler Callback) {
 
   httplib::Server &Server = Internal->ServerInstance;
 
-  std::string api_entry = entry;
-  if (api_entry.front() != '/')
-    api_entry = "/" + api_entry;
+  std::string ApiEntry = Entry;
+  if (ApiEntry.front() != '/')
+    ApiEntry = "/" + ApiEntry;
+  Server.Get(ApiEntry,
+             [Callback](const httplib::Request &Req, httplib::Response &Res) {
+               // Handle GET request
+               Logger::Info("Received HTTP GET request");
 
-  Server.Post(api_entry,
-              [Callback](const httplib::Request &Req, httplib::Response &Res) {
-                HttpResponse Response = Callback(Req.body);
-                Res.set_content(Response.Body, "text/plain");
-              });
+               HttpResponse Response = Callback(toRequest(Req));
+
+               Res.status = 200;
+               Res.set_content(Response.Body, Response.ContentType);
+             });
+}
+
+void HttpServer::onPost(
+    const std::string &Entry,
+    std::function<HttpResponse(const HttpRequest &)> Callback) {
+
+  httplib::Server &Server = Internal->ServerInstance;
+
+  std::string ApiEntry = Entry;
+  if (ApiEntry.front() != '/')
+    ApiEntry = "/" + ApiEntry;
+
+  Server.Post(ApiEntry, [Callback](const httplib::Request &Req,
+                                   httplib::Response &Res) {
+    HttpRequest Request = toRequest(Req);
+
+    // Check if requested content type is JSON
+    if (!hasJsonContentTypeHeader(Request)) {
+      Logger::Debug("Received wrong content type for HTTP POST request");
+      Res.status = 415;
+      Res.set_content("Invalid content type. Only application/json is allowed.",
+                      "text/plain");
+      return;
+    }
+
+    HttpResponse Response = Callback(Request);
+    Res.set_content(Response.Body, Response.ContentType);
+  });
 }
 
 void HttpServer::setHTMLRoot(const std::string &folder_) {

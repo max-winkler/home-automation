@@ -13,8 +13,8 @@
   </head>
   <body>
     <h1>Ventilator</h1>
-    <button onclick="set('on')">An</button>
-    <button onclick="set('off')">Aus</button>
+    <button onclick="set(true)">An</button>
+    <button onclick="set(false)">Aus</button>
     <p id="s"></p>
     <p>Temperatur: <span id="temp">–</span></p>
     <p>Luftfeuchte: <span id="hum">–</span></p>
@@ -22,13 +22,19 @@
     <p style="font-size: 8pt; text-align: right">Aktualisiert: <span id="last">nie</span></p>    
     <script>
       async function set(state) {
-	  const r = await fetch('/api/socket/fan', {method: 'POST', body: state});
+	  const r = await fetch('/api/socket/fan',
+				{method: 'POST',
+				 headers: {"Accept":"application/json",
+					   "Content-Type":"application/json"},
+				 body: JSON.stringify({"state": state}),
+				});
+	  console.log(r);
 	  document.getElementById('s').textContent = r.ok ? 'OK' : 'Fehler ' + r.status;
       }
 
       async function update() {
 	  try {
-	      const r = await fetch('/api/sensors/bme280', {method: 'POST'});
+	      const r = await fetch('/api/sensors/bme280', {method: 'GET'});
 	      if (!r.ok) throw new Error('HTTP ' + r.status);
 	      const d = await r.json();
 	      document.getElementById('temp').textContent  = d.temperature.toFixed(1) + ' °C';

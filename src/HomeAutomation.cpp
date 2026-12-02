@@ -15,6 +15,8 @@
 #include "RadioSocket.h"
 #include "Utils.h"
 
+using nlohmann::json;
+
 std::atomic<int> ShutdownRequested(0);
 static_assert(std::atomic<int>::is_always_lock_free);
 void handleSignal(int i) {
@@ -42,16 +44,25 @@ void run() {
 
   HttpServer Server(HttpConfig.getPort());
 
-  Server.onPost("api/socket/fan", [&](const std::string &Msg) {
-    Logger::Debug("Received message via HTTP POST: " + Msg + ".");
-    if (Msg == "on")
-      Plug.switchOn();
-    else if (Msg == "off")
-      Plug.switchOff();
-    else
-      Logger::Debug("Received unknown message on \"" + Msg + "\".");
+  Server.onPost("api/socket/fan", [&Plug](const HttpRequest &Request) {
+    Logger::Debug("Received message via HTTP POST: " + Request.Body);
 
-    return HttpResponse(200, "OK");
+    json Body = json::parse(Request.Body, nullptr, false);
+
+    if (Body.is_discarded() || !Body.is_object())
+      return HttpResponse{400, "text/plain", "Invalid JSON object."};
+
+    auto It = Body.find("state");
+    if (It == Body.end() || !It->is_boolean())
+      return HttpResponse{400, "text/plain",
+                          "Expected {\"state\": true/false}."};
+
+    if (It->get<bool>())
+      Plug.switchOn();
+    else
+      Plug.switchOff();
+
+    return HttpResponse{200, "text/plain", "OK"};
   });
 
   Server.setHTMLRoot("www");
@@ -74,15 +85,16 @@ void run() {
     Logger::Debug("Shut down sensor thread.");
   });
 
-  Server.onPost("api/sensors/bme280", [&](const std::string &Msg) {
-    Logger::Debug("Received message via HTTP POST: " + Msg + ".");
-    Bme280SensorData Data = Sensor->getLastMeasurement();
-    nlohmann::json Response = {{"time", timeToHumanReadable(Data.TimePoint)},
-                               {"temperature", Data.Temperature},
-                               {"pressure", Data.Pressure},
-                               {"humidity", Data.Humidity}};
+  Server.onGet("api/sensors/bme280", [&](const HttpRequest &Request) {
+    Logger::Debug("Received message via HTTP POST: " + Request.Body + ".");
 
-    return HttpResponse(200, Response.dump());
+    Bme280SensorData Data = Sensor->getLastMeasurement();
+    json Json = {{"time", timeToHumanReadable(Data.TimePoint)},
+                 {"temperature", Data.Temperature},
+                 {"pressure", Data.Pressure},
+                 {"humidity", Data.Humidity}};
+
+    return HttpResponse{200, "application/json", Json.dump()};
   });
 
   // Terminate the program

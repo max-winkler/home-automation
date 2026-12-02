@@ -17,17 +17,24 @@ private:
   int Port;
 };
 
+struct HttpRequest {
+  std::string Method;
+  std::string Path;
+  std::map<std::string, std::string> Headers;
+  std::map<std::string, std::string> Parameters;
+  std::string Body;
+};
+
 struct HttpResponse {
-  HttpResponse(int Status, const std::string &Body)
-      : Status(Status), Body(Body) {}
   int Status = 200;
+  std::string ContentType;
   std::string Body;
 };
 
 /// Interface to the HTTP server from cpp-httplib. Allows to register API
 /// entries and handler for GET and POST requests.
 class HttpServer {
-  using PostHandler = std::function<HttpResponse(const std::string &)>;
+  using RequestHandler = std::function<HttpResponse(const HttpRequest &)>;
 
 public:
   HttpServer(int Port);
@@ -42,11 +49,14 @@ public:
   /// Shut down HTTP server
   void stop();
 
-  /// Register an API entry and tell the server which callback to invoke
-  void onPost(const std::string &entry, PostHandler callback);
+  /// Register API entry for GET requests and associate to a callback
+  void onGet(const std::string &Entry, RequestHandler Callback);
+
+  /// Register API entry for POST requests and associate to a callback
+  void onPost(const std::string &Entry, RequestHandler Callback);
 
   /// Set folder where the website is stored
-  void setHTMLRoot(const std::string &folder);
+  void setHTMLRoot(const std::string &Folder);
 
 private:
   /// Port to listen for HTTP requests
