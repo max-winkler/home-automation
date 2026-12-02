@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#1f2a44"/>
+  <!-- Thermometer -->
+  <rect x="18" y="8" width="12" height="38" rx="6" fill="#f2f4f8"/>
+  <circle cx="24" cy="46" r="11" fill="#f2f4f8"/>
+  <rect x="21.5" y="26" width="5" height="22" rx="2.5" fill="#ff5a4d"/>
+  <circle cx="24" cy="46" r="7" fill="#ff5a4d"/>
+  <!-- Tropfen -->
+  <path d="M45 22 C45 22 37 32 37 38 a8 8 0 0 0 16 0 C53 32 45 22 45 22 Z" fill="#4cc3ff"/>
+</svg>
