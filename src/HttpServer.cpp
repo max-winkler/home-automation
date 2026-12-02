@@ -1,7 +1,6 @@
 #include "HttpServer.h"
 
 #include <httplib.h>
-#include <nlohmann/json.hpp>
 #include <string>
 #include <thread>
 
@@ -49,6 +48,13 @@ HttpRequest toRequest(const httplib::Request &Req) {
   return {Req.method, Req.path, Headers, Parameters, Req.body};
 }
 
+std::string formatApiEndpoint(const std::string &Entry) {
+  std::string ApiEntry = Entry;
+  if (ApiEntry.front() != '/')
+    ApiEntry = "/" + ApiEntry;
+  return ApiEntry;
+}
+
 bool hasJsonContentTypeHeader(const HttpRequest &Request) {
   auto It = Request.Headers.find("content-type");
   return It != Request.Headers.end() &&
@@ -94,34 +100,28 @@ void HttpServer::stop() {
 void HttpServer::onGet(const std::string &Entry, RequestHandler Callback) {
 
   httplib::Server &Server = Internal->ServerInstance;
+  std::string ApiEntry = formatApiEndpoint(Entry);
 
-  std::string ApiEntry = Entry;
-  if (ApiEntry.front() != '/')
-    ApiEntry = "/" + ApiEntry;
-  Server.Get(ApiEntry,
-             [Callback](const httplib::Request &Req, httplib::Response &Res) {
-               // Handle GET request
-               Logger::Info("Received HTTP GET request");
+  // Register listener for GET requests
+  Server.Get(ApiEntry, [Callback](const httplib::Request &Req,
+                                  httplib::Response &Res) {
+    Logger::Debug("Received HTTP GET request from " + Req.remote_addr);
 
-               HttpResponse Response = Callback(toRequest(Req));
-
-               Res.status = 200;
-               Res.set_content(Response.Body, Response.ContentType);
-             });
+    HttpResponse Response = Callback(toRequest(Req));
+    Res.status = Response.Status;
+    Res.set_content(Response.Body, Response.ContentType);
+  });
 }
 
-void HttpServer::onPost(
-    const std::string &Entry,
-    std::function<HttpResponse(const HttpRequest &)> Callback) {
+void HttpServer::onPost(const std::string &Entry, RequestHandler Callback) {
 
   httplib::Server &Server = Internal->ServerInstance;
+  std::string ApiEntry = formatApiEndpoint(Entry);
 
-  std::string ApiEntry = Entry;
-  if (ApiEntry.front() != '/')
-    ApiEntry = "/" + ApiEntry;
-
+  // Register listener for POST requests
   Server.Post(ApiEntry, [Callback](const httplib::Request &Req,
                                    httplib::Response &Res) {
+    Logger::Debug("Received HTTP POST request from " + Req.remote_addr);
     HttpRequest Request = toRequest(Req);
 
     // Check if requested content type is JSON
@@ -134,6 +134,7 @@ void HttpServer::onPost(
     }
 
     HttpResponse Response = Callback(Request);
+    Res.status = Response.Status;
     Res.set_content(Response.Body, Response.ContentType);
   });
 }

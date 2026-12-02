@@ -45,8 +45,6 @@ void run() {
   HttpServer Server(HttpConfig.getPort());
 
   Server.onPost("api/socket/fan", [&Plug](const HttpRequest &Request) {
-    Logger::Debug("Received message via HTTP POST: " + Request.Body);
-
     json Body = json::parse(Request.Body, nullptr, false);
 
     if (Body.is_discarded() || !Body.is_object())
@@ -86,8 +84,6 @@ void run() {
   });
 
   Server.onGet("api/sensors/bme280", [&](const HttpRequest &Request) {
-    Logger::Debug("Received message via HTTP POST: " + Request.Body + ".");
-
     Bme280SensorData Data = Sensor->getLastMeasurement();
     json Json = {{"time", timeToHumanReadable(Data.TimePoint)},
                  {"temperature", Data.Temperature},
