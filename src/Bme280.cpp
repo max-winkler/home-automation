@@ -112,13 +112,13 @@ Bme280SensorData Bme280::readSensorData() {
   DataLsb = (uint32_t)RawData[7];
   uint32_t Humidity = DataMsb | DataLsb;
 
-  LastMeasurement = {
+  Bme280SensorData Measurement = {
       compensateTemperature(Temperature) / 100.,
       compensatePressure(Pressure) / 256. / 100.,
       compensateHumidity(Humidity) / 1024.,
       std::chrono::system_clock::to_time_t(std::chrono::system_clock::now())};
 
-  return LastMeasurement;
+  return Measurement;
 }
 
 void Bme280::info() const {

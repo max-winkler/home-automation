@@ -25,7 +25,8 @@ target_sources(HomeAutomation
   src/I2cDevice.cpp
   src/Logger.cpp
   src/RadioSocket.cpp
-
+  src/SensorMonitor.cpp
+  
   PUBLIC
   FILE_SET HEADERS
   BASE_DIRS include

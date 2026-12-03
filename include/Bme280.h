@@ -61,13 +61,12 @@ struct Bme280SensorData {
 /// I2C.
 class Bme280 {
 public:
-  /// Connext to a BME280 sensor at a bus (/dev/i2c-1) and address (0x76)
+  /// Connect to a BME280 sensor at a bus (/dev/i2c-1) and address (0x76)
   static std::optional<Bme280> create(const std::string &Bus, int Address);
   static std::optional<Bme280> create(const Bme280Configuration &);
 
   /// Read the current sensor values and return them in a structure
   Bme280SensorData readSensorData();
-  Bme280SensorData getLastMeasurement() const { return LastMeasurement; }
 
   void info() const;
 
@@ -109,7 +108,6 @@ private:
     std::int32_t Tfine{};
   } CalibData;
 
-  Bme280SensorData LastMeasurement;
   I2cDevice Device;
   std::string Name;
 };

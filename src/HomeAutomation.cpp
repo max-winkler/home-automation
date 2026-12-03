@@ -4,7 +4,6 @@
 #include <exception>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
-#include <sstream>
 #include <string>
 #include <thread>
 
@@ -13,6 +12,7 @@
 #include "GpioController.h"
 #include "HttpServer.h"
 #include "RadioSocket.h"
+#include "SensorMonitor.h"
 #include "Utils.h"
 
 using nlohmann::json;
@@ -70,25 +70,26 @@ void run() {
   auto Bme280Config = Bme280Configuration::fromTable(Table);
   auto Sensor = Bme280::create(Bme280Config);
 
-  std::thread SensorThread([&]() {
-    if (!Sensor)
-      return;
-    while (!ShutdownRequested.load()) {
-      Bme280SensorData SensorData = Sensor->readSensorData();
-      std::ostringstream SS;
-      SS << SensorData;
-      Logger::Info(SS.str());
-      std::this_thread::sleep_for(std::chrono::seconds(1));
-    }
-    Logger::Debug("Shut down sensor thread.");
-  });
+  if (!Sensor) {
+    Logger::Error("BME280 sensor could not be initialized. Abort program.");
+    return;
+  }
+
+  SensorMonitor Monitor(std::move(*Sensor),
+                        SensorMonitorConfiguration::fromTable(Table));
 
   Server.onGet("api/sensors/bme280", [&](const HttpRequest &Request) {
-    Bme280SensorData Data = Sensor->getLastMeasurement();
-    json Json = {{"time", timeToHumanReadable(Data.TimePoint)},
-                 {"temperature", Data.Temperature},
-                 {"pressure", Data.Pressure},
-                 {"humidity", Data.Humidity}};
+    auto Data = Monitor.getLastMeasurement();
+    if (!Data) {
+      return HttpResponse{
+          503, "application/json",
+          json{{"message", "No measurements available yet."}}.dump()};
+    }
+
+    json Json = {{"time", timeToHumanReadable(Data->TimePoint)},
+                 {"temperature", Data->Temperature},
+                 {"pressure", Data->Pressure},
+                 {"humidity", Data->Humidity}};
 
     return HttpResponse{200, "application/json", Json.dump()};
   });
@@ -101,8 +102,9 @@ void run() {
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
   Logger::Log(LogLevel::Info, "Safely shutting down. Bye!");
-  SensorThread.join();
+
   Server.stop();
+  Monitor.stop();
 }
 
 int main() {
