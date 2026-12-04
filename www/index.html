@@ -20,7 +20,8 @@
     <p>Temperatur: <span id="temp">–</span></p>
     <p>Luftfeuchte: <span id="hum">–</span></p>
     <p>Luftdruck: <span id="press">–</span></p>
-    <p style="font-size: 8pt; text-align: right">Aktualisiert: <span id="last">nie</span></p>    
+    <p style="font-size: 8pt; text-align: right">Aktualisiert: <span id="last">nie</span></p>
+    <button onclick="sensor()">Sensor-Daten</button>
     <script>
       async function set(state) {
 	  const r = await fetch('/api/socket/fan',
@@ -46,6 +47,13 @@
 	  } catch (e) {
 	      console.error(e);   // Anzeige bleibt beim letzten Wert stehen
 	  }
+      }
+
+      async function sensor() {
+	  const r = await fetch('/api/sensors/bme280/history', {method: 'GET'});
+	  if(!r.ok) throw new Error('HTTP ' + r.status);
+	  const d = await r.json();
+	  console.log(d);
       }
       update();
       setInterval(update, 10000);

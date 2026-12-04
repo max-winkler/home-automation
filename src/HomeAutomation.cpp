@@ -78,7 +78,8 @@ void run() {
   SensorMonitor Monitor(std::move(*Sensor),
                         SensorMonitorConfiguration::fromTable(Table));
 
-  Server.onGet("api/sensors/bme280", [&](const HttpRequest &Request) {
+  // Endpoint for last measurement
+  Server.onGet("api/sensors/bme280", [&Monitor](const HttpRequest &Request) {
     auto Data = Monitor.getLastMeasurement();
     if (!Data) {
       return HttpResponse{
@@ -93,6 +94,32 @@ void run() {
 
     return HttpResponse{200, "application/json", Json.dump()};
   });
+
+  // Endpoint for measurement history
+  Server.onGet(
+      "api/sensors/bme280/history", [&Monitor](const HttpRequest &Request) {
+        size_t N = 0;
+        if (auto It = Request.Parameters.find("limit");
+            It != Request.Parameters.end()) {
+          if (auto Limit = toInt(It->second))
+            N = *Limit;
+          else {
+            Logger::Warning("Invalid value \"" + It->second +
+                            "\" for the limit of a sensor monitor");
+          }
+        }
+
+        std::vector<Bme280SensorData> Data = Monitor.getLastMeasurements(N);
+        json Json = json::array();
+        for (const auto &Measurement : Data)
+          Json.push_back({
+              {"time", timeToHumanReadable(Measurement.TimePoint)},
+              {"temperature", Measurement.Temperature},
+              {"pressure", Measurement.Pressure},
+              {"humidity", Measurement.Humidity},
+          });
+        return HttpResponse{200, "application/json", Json.dump()};
+      });
 
   // Terminate the program
   std::signal(SIGINT, handleSignal);

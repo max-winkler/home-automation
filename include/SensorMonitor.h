@@ -7,6 +7,7 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 #include "Bme280.h"
 
@@ -19,10 +20,8 @@ public:
 
   int getScanInterval() const { return ScanInterval; }
   int getHistoryHours() const { return HistoryHours; }
-  int getHistorySize() const {
-    return HistoryHours * 3600 / ScanInterval;
-  }
-  
+  int getHistorySize() const { return HistoryHours * 3600 / ScanInterval; }
+
 private:
   int ScanInterval = 1;
   int HistoryHours = 24;
@@ -41,9 +40,15 @@ public:
 
   ~SensorMonitor() { stop(); }
 
+  /// Stop the monitor and end the poll thread
   void stop();
 
+  /// Return the last measured sensor value
   std::optional<Bme280SensorData> getLastMeasurement() const;
+
+  /// Return the last N measured sensor values. For N=0 all available
+  /// measurements are returned.
+  std::vector<Bme280SensorData> getLastMeasurements(size_t N = 0) const;
 
 private:
   void pollSensor();
@@ -55,8 +60,8 @@ private:
   mutable std::mutex Mutex;
 
   /// List of read sensor data
-  std::deque<Bme280SensorData> History;  
-  
+  std::deque<Bme280SensorData> History;
+
   /// Maximum number of entries in the history
   std::size_t HistorySize;
 
@@ -65,7 +70,7 @@ private:
 
   /// State of the sensor monitor. Used to stop the poll thread
   std::atomic<int> ShutdownRequested;
-  
+
   /// Thread in which the sensor data are read
   std::thread PollThread;
 };
